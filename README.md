@@ -4,4 +4,4 @@ A single-page retirement calculator that shows whether an invested corpus will o
 
 No build step: open `index.html` in a browser, or serve the folder as a static site.
 
-Live: https://corpus-longevity-calculator.vercel.app
+Live: https://i-like-my-coffee-black.vercel.app
