@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Corpus Longevity Calculator</title>
+<meta name="claude:search" content="An interactive retirement calculator that shows whether an invested corpus will outlast its owner. Adjust corpus, monthly living cost, return, inflation, current age and target age, and watch a chart trace the balance over time — the age wealth peaks and the age it could run dry. Toggles between INR and CAD. Also known as a retirement longevity or corpus drawdown planner." />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#EDF1EC; --card:#FBFCFA; --ink:#16241C; --muted:#5E6E64;
+    --faint:#8A978E; --line:#D6DED4; --jade:#1F7A54; --jadeDeep:#155C3E;
+    --brass:#B8863B; --clay:#B4462F; --clayWash:#F3E2DC;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:34px 26px 56px;}
+
+  /* header */
+  .eyebrow{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .eyebrow i{width:28px;height:1px;background:var(--jade);display:inline-block;}
+  .eyebrow span{font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--jade);font-weight:600;}
+  h1{font-family:'Newsreader',serif;font-weight:500;font-size:clamp(30px,4.6vw,46px);line-height:1.04;margin:0 0 12px;letter-spacing:-.01em;}
+  .lede{max-width:560px;color:var(--muted);font-size:15.5px;line-height:1.55;margin:0;}
+
+  /* layout */
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:26px;align-items:start;margin-top:30px;}
+  @media (max-width:860px){.grid{grid-template-columns:1fr;}}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;}
+  .panel.controls{padding:22px 22px 10px;}
+
+  .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+  .phead .ttl{font-family:'Newsreader',serif;font-size:18px;}
+
+  /* segmented */
+  .seg{display:flex;border-radius:8px;overflow:hidden;}
+  .seg button{font-family:'IBM Plex Mono',monospace;font-size:13px;padding:6px 14px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .seg button:first-child{border-radius:8px 0 0 8px;}
+  .seg button:last-child{border-radius:0 8px 8px 0;border-left:none;}
+
+  /* fields */
+  .field{margin-bottom:20px;}
+  .flabel{font-family:'Hanken Grotesk',sans-serif;font-size:12.5px;letter-spacing:.02em;color:var(--muted);text-transform:uppercase;margin-bottom:8px;}
+  .frow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .fval{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:var(--ink);}
+
+  .moneybox{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;}
+  .moneybox .sym{padding:0 12px;color:var(--faint);font-family:'IBM Plex Mono',monospace;font-size:15px;border-right:1px solid var(--line);}
+  .moneybox input{flex:1;border:none;outline:none;padding:11px 12px;font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--ink);background:transparent;width:100%;}
+  .subval{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--faint);margin-top:5px;}
+
+  input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=range]{width:100%;height:4px;-webkit-appearance:none;appearance:none;border-radius:4px;outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--jade);border:3px solid #fff;box-shadow:0 1px 4px rgba(22,36,28,.28);cursor:pointer;}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--jade);border:3px solid #fff;cursor:pointer;}
+
+  .disc{cursor:pointer;padding:12px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;}
+  .disc .hint{color:var(--faint);}
+  .fx{display:flex;align-items:center;gap:10px;margin:0 0 18px;}
+  .fx input{width:64px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .fx span{font-size:12.5px;color:var(--muted);}
+
+  /* results */
+  .verdict{border-radius:16px;padding:18px 22px;margin-bottom:20px;display:flex;align-items:stretch;gap:16px;}
+  .verdict .bar{width:6px;border-radius:4px;}
+  .verdict .vt{font-family:'Newsreader',serif;font-size:21px;line-height:1.15;}
+  .verdict .vs{font-size:14px;color:var(--muted);margin-top:4px;}
+
+  .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+  .stat{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;}
+  .stat .eb{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-bottom:8px;}
+  .stat .sv{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;line-height:1.05;}
+  .stat .ss{font-size:12.5px;color:var(--muted);margin-top:6px;}
+
+  .chartcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px 12px;margin-bottom:20px;position:relative;}
+  .chartcard .chd{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px;}
+  .chartcard .chd .t{font-family:'Newsreader',serif;font-size:17px;}
+  .chartcard .chd .m{font-size:11.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace;}
+  .plot{position:relative;}
+  svg{display:block;width:100%;height:auto;}
+  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(22,36,28,.10);font-family:'IBM Plex Mono',monospace;font-size:12px;opacity:0;transition:opacity .1s;z-index:5;min-width:160px;}
+  .tip .th{font-family:'Newsreader',serif;font-size:15px;color:var(--ink);margin-bottom:6px;}
+  .tip .tr{display:flex;justify-content:space-between;gap:18px;}
+  .tip .tr span:first-child{color:var(--muted);}
+  .tip .div{border-top:1px solid var(--line);margin:6px 0;}
+  .legend{display:flex;gap:20px;flex-wrap:wrap;padding:8px 6px 2px;font-size:12px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:7px;}
+  .legend i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+
+  .tabtoggle{cursor:pointer;font-size:13.5px;color:var(--jadeDeep);font-weight:500;display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;}
+  .tabtoggle .car{transition:transform .2s;}
+  .tabwrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;max-height:360px;overflow-y:auto;margin-bottom:6px;}
+  table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+  thead tr{position:sticky;top:0;background:#F3F6F2;}
+  th{padding:10px 14px;color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--line);}
+  td{padding:8px 14px;border-bottom:1px solid var(--line);}
+  .num{text-align:right;}
+  .fineprint{font-size:11.5px;color:var(--faint);line-height:1.5;margin-top:18px;max-width:640px;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="eyebrow"><i></i><span>Retirement Plan · Corpus Longevity</span></div>
+    <h1>Will your corpus outlive you?</h1>
+    <p class="lede">Your savings grow each year and your living costs rise with inflation. Somewhere in between, the two lines cross. This traces the whole arc — the year your wealth crests, and the year it could run dry.</p>
+  </div>
+
+  <div class="grid">
+    <!-- CONTROLS -->
+    <div class="panel controls">
+      <div class="phead">
+        <span class="ttl">Assumptions</span>
+        <div class="seg" id="curSeg">
+          <button data-cur="INR" class="on">₹ INR</button>
+          <button data-cur="CAD">C$ CAD</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="flabel">Invested corpus today</div>
+        <div class="moneybox"><span class="sym" id="sym1">₹</span><input type="number" id="corpus"></div>
+        <div class="subval" id="corpusSub"></div>
+      </div>
+
+      <div class="field">
+        <div class="flabel">Living cost / month</div>
+        <div class="moneybox"><span class="sym" id="sym2">₹</span><input type="number" id="monthly"></div>
+        <div class="subval" id="monthlySub"></div>
+      </div>
+
+      <div class="field">
+        <div class="frow"><span class="flabel" style="margin:0">Rate of return</span><span class="fval" id="retVal"></span></div>
+        <input type="range" id="ret" min="0" max="15" step="0.25">
+      </div>
+      <div class="field">
+        <div class="frow"><span class="flabel" style="margin:0">Inflation</span><span class="fval" id="inflVal"></span></div>
+        <input type="range" id="infl" min="0" max="12" step="0.25">
+      </div>
+      <div class="field">
+        <div class="frow"><span class="flabel" style="margin:0">Current age</span><span class="fval" id="ageVal"></span></div>
+        <input type="range" id="age" min="25" max="70" step="1">
+      </div>
+      <div class="field">
+        <div class="frow"><span class="flabel" style="margin:0">Plan until age</span><span class="fval" id="lifeVal"></span></div>
+        <input type="range" id="life" min="70" max="110" step="1">
+      </div>
+
+      <div class="fx hidden" id="fxRow">
+        <span>FX rate</span><input type="number" id="fx" value="62"><span style="color:var(--faint)">₹ per C$</span>
+      </div>
+
+      <div class="disc" id="advToggle"><span>One-time withdrawal <span class="hint">(sheet flagged “Exit Money”)</span></span><span id="advSign">+</span></div>
+      <div id="advBody" class="hidden">
+        <div class="field" style="margin-top:16px">
+          <div class="flabel">Amount</div>
+          <div class="moneybox"><span class="sym" id="sym3">₹</span><input type="number" id="exitAmt"></div>
+          <div class="subval" id="exitSub"></div>
+        </div>
+        <div class="field">
+          <div class="frow"><span class="flabel" style="margin:0">In year</span><span class="fval" id="exitYearVal"></span></div>
+          <input type="range" id="exitYear">
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div>
+      <div class="verdict" id="verdict">
+        <div class="bar" id="vbar"></div>
+        <div><div class="vt" id="vtitle"></div><div class="vs" id="vsub"></div></div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="chartcard">
+        <div class="chd"><span class="t">The life of the corpus</span><span class="m" id="chartMeta"></span></div>
+        <div class="plot" id="plot">
+          <svg id="chart" viewBox="0 0 760 330" preserveAspectRatio="none"></svg>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="tabtoggle" id="tabToggle">Show year-by-year ledger <span class="car">›</span></div>
+      <div class="tabwrap hidden" id="tabWrap">
+        <table>
+          <thead><tr><th style="text-align:left">Year</th><th style="text-align:left">Age</th><th class="num">Opening</th><th class="num">Growth</th><th class="num">Expenses</th><th class="num">Closing</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <p class="fineprint">A projection built on fixed assumptions — real returns, inflation and spending vary year to year, and this isn't financial advice. The model draws living costs from the corpus every year while it compounds, matching the logic of your source sheet.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const T={jade:"#1F7A54",jadeDeep:"#155C3E",brass:"#B8863B",clay:"#B4462F",muted:"#5E6E64",faint:"#8A978E",line:"#D6DED4",ink:"#16241C"};
+const START_YEAR=2027;
+
+const state={cur:"INR",fx:62,corpus:60000000,ret:8,infl:5,age:36,life:100,monthly:200000,exitAmt:0,exitYear:2029};
+
+/* formatting */
+function fmtCompact(n,cur){
+  const s=n<0?"−":""; const a=Math.abs(n);
+  if(cur==="INR"){
+    if(a>=1e7) return `${s}₹${(a/1e7).toFixed(2)} Cr`;
+    if(a>=1e5) return `${s}₹${(a/1e5).toFixed(2)} L`;
+    return `${s}₹${Math.round(a).toLocaleString("en-IN")}`;
+  }
+  if(a>=1e9) return `${s}C$${(a/1e9).toFixed(2)}B`;
+  if(a>=1e6) return `${s}C$${(a/1e6).toFixed(2)}M`;
+  if(a>=1e3) return `${s}C$${(a/1e3).toFixed(1)}K`;
+  return `${s}C$${Math.round(a)}`;
+}
+
+/* model */
+function project(p){
+  const rows=[]; let opening=p.corpus, annual=p.monthly*12;
+  let peak={bal:-Infinity,age:p.age,year:START_YEAR}, depAge=null;
+  for(let i=0;i<=p.life-p.age;i++){
+    const curAge=p.age+i, year=START_YEAR+i;
+    const growth=opening>0?opening*(p.ret/100):0;
+    const exit=(p.exitAmt>0&&year===p.exitYear)?p.exitAmt:0;
+    const closing=opening+growth-annual-exit;
+    rows.push({year,age:curAge,opening,growth,expense:annual,exit,closing:Math.max(closing,0),raw:closing});
+    if(closing>peak.bal) peak={bal:closing,age:curAge,year};
+    if(closing<=0&&depAge===null) depAge=curAge;
+    opening=Math.max(closing,0); annual*=(1+p.infl/100);
+  }
+  return {rows,peak,depAge,survives:depAge===null,finalBal:rows[rows.length-1].raw};
+}
+function minCorpus(p){
+  const test=c=>project({...p,corpus:c}).survives;
+  let lo=0,hi=Math.max(p.corpus*12,p.monthly*12*200);
+  if(test(lo)) return 0;
+  for(let i=0;i<64;i++){const m=(lo+hi)/2; if(test(m)) hi=m; else lo=m;}
+  return hi;
+}
+
+/* chart drawing */
+const W=760,H=330,padL=64,padR=18,padT=18,padB=28;
+function drawChart(m){
+  const svg=document.getElementById("chart");
+  const rows=m.rows, {peak,depAge,survives,life,age}=Object.assign({life:state.life,age:state.age},m);
+  const yMax=Math.max(peak.bal,state.corpus)*1.08;
+  const x=a=>padL+((a-state.age)/(state.life-state.age))*(W-padL-padR);
+  const y=v=>padT+(1-v/yMax)*(H-padT-padB);
+  let els="";
+
+  // shortfall band
+  if(!survives){
+    els+=`<rect x="${x(depAge)}" y="${padT}" width="${x(state.life)-x(depAge)}" height="${H-padT-padB}" fill="${T.clay}" opacity="0.06"/>`;
+  }
+  // horizontal gridlines + y labels
+  const ticks=4;
+  for(let i=0;i<=ticks;i++){
+    const v=yMax*i/ticks, yy=y(v);
+    els+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="${T.line}"/>`;
+    els+=`<text x="${padL-8}" y="${yy+4}" text-anchor="end" font-family="'IBM Plex Mono',monospace" font-size="11" fill="${T.faint}">${fmtCompact(v,state.cur)}</text>`;
+  }
+  // x labels
+  const step=Math.ceil((state.life-state.age)/8);
+  for(let a=state.age;a<=state.life;a+=step){
+    els+=`<text x="${x(a)}" y="${H-8}" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-size="11" fill="${T.faint}">${a}</text>`;
+  }
+  // area + line
+  let line="", area=`M ${x(rows[0].age)} ${y(rows[0].closing)}`;
+  rows.forEach((r,i)=>{ const px=x(r.age),py=y(r.closing); line+=(i===0?`M ${px} ${py}`:` L ${px} ${py}`); if(i>0) area+=` L ${px} ${py}`; });
+  area+=` L ${x(rows[rows.length-1].age)} ${y(0)} L ${x(rows[0].age)} ${y(0)} Z`;
+  els+=`<defs><linearGradient id="jf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${T.jade}" stop-opacity="0.34"/><stop offset="100%" stop-color="${T.jade}" stop-opacity="0.03"/></linearGradient></defs>`;
+  els+=`<path d="${area}" fill="url(#jf)"/>`;
+  els+=`<path d="${line}" fill="none" stroke="${T.jade}" stroke-width="2.4"/>`;
+  // goal line
+  els+=`<line x1="${x(state.life)}" y1="${padT}" x2="${x(state.life)}" y2="${H-padB}" stroke="${T.muted}" stroke-width="1" stroke-dasharray="2 4"/>`;
+  els+=`<text x="${x(state.life)}" y="${padT-4}" text-anchor="end" font-family="'IBM Plex Mono',monospace" font-size="11" fill="${T.muted}">goal · ${state.life}</text>`;
+  // depletion
+  if(!survives){
+    els+=`<line x1="${x(depAge)}" y1="${padT}" x2="${x(depAge)}" y2="${H-padB}" stroke="${T.clay}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    els+=`<text x="${x(depAge)}" y="${padT-4}" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-size="11" fill="${T.clay}">dry · ${depAge}</text>`;
+  }
+  // peak dot
+  els+=`<circle cx="${x(peak.age)}" cy="${y(peak.bal)}" r="5" fill="${T.brass}" stroke="#fff" stroke-width="2"/>`;
+  // hover guide (hidden until mousemove)
+  els+=`<line id="guide" x1="0" y1="${padT}" x2="0" y2="${H-padB}" stroke="${T.ink}" stroke-width="1" opacity="0"/>`;
+  els+=`<circle id="guideDot" r="4" fill="${T.jade}" stroke="#fff" stroke-width="2" opacity="0"/>`;
+  svg.innerHTML=els;
+
+  // hover
+  const tip=document.getElementById("tip"), plot=document.getElementById("plot");
+  const guide=document.getElementById("guide"), gdot=document.getElementById("guideDot");
+  svg.onmousemove=e=>{
+    const rect=svg.getBoundingClientRect();
+    const vx=((e.clientX-rect.left)/rect.width)*W;
+    const frac=(vx-padL)/(W-padL-padR);
+    let a=Math.round(state.age+frac*(state.life-state.age));
+    a=Math.max(state.age,Math.min(state.life,a));
+    const r=rows[a-state.age]; if(!r) return;
+    guide.setAttribute("x1",x(a)); guide.setAttribute("x2",x(a)); guide.setAttribute("opacity","0.25");
+    gdot.setAttribute("cx",x(a)); gdot.setAttribute("cy",y(r.closing)); gdot.setAttribute("opacity","1");
+    const dry=r.closing<=0;
+    tip.innerHTML=`<div class="th">Age ${r.age} · ${r.year}</div>`+
+      `<div class="tr"><span>Opening</span><span>${fmtCompact(r.opening,state.cur)}</span></div>`+
+      `<div class="tr"><span>Growth</span><span style="color:${T.jade}">+${fmtCompact(r.growth,state.cur)}</span></div>`+
+      `<div class="tr"><span>Expenses</span><span style="color:${T.clay}">−${fmtCompact(r.expense,state.cur)}</span></div>`+
+      (r.exit>0?`<div class="tr"><span>One-time</span><span style="color:${T.clay}">−${fmtCompact(r.exit,state.cur)}</span></div>`:"")+
+      `<div class="div"></div><div class="tr"><span>Closing</span><span style="color:${dry?T.clay:T.ink}">${fmtCompact(r.closing,state.cur)}</span></div>`;
+    tip.style.opacity="1";
+    const px=(x(a)/W)*rect.width;
+    let left=px+14; if(left>rect.width-180) left=px-190;
+    tip.style.left=Math.max(0,left)+"px";
+    tip.style.top=Math.max(0,(y(r.closing)/H)*rect.height-20)+"px";
+  };
+  svg.onmouseleave=()=>{tip.style.opacity="0";guide.setAttribute("opacity","0");gdot.setAttribute("opacity","0");};
+}
+
+/* render */
+function render(){
+  const m=project(state), needed=minCorpus(state);
+  const {peak,depAge,survives,finalBal}=m;
+  const gap=survives?0:needed-state.corpus;
+  const sym=state.cur==="INR"?"₹":"C$";
+
+  // inputs reflect state
+  document.getElementById("corpus").value=Math.round(state.corpus);
+  document.getElementById("monthly").value=Math.round(state.monthly);
+  document.getElementById("exitAmt").value=Math.round(state.exitAmt);
+  document.getElementById("corpusSub").textContent=fmtCompact(state.corpus,state.cur);
+  document.getElementById("monthlySub").textContent=fmtCompact(state.monthly,state.cur);
+  document.getElementById("exitSub").textContent=fmtCompact(state.exitAmt,state.cur);
+  document.getElementById("retVal").textContent=state.ret.toFixed(2)+"%";
+  document.getElementById("inflVal").textContent=state.infl.toFixed(2)+"%";
+  document.getElementById("ageVal").textContent=state.age;
+  document.getElementById("lifeVal").textContent=state.life;
+  document.getElementById("exitYearVal").textContent=state.exitYear;
+  [1,2,3].forEach(i=>document.getElementById("sym"+i).textContent=sym);
+
+  // exit-year slider bounds
+  const ey=document.getElementById("exitYear");
+  ey.min=START_YEAR; ey.max=START_YEAR+(state.life-state.age); ey.value=state.exitYear;
+
+  // verdict
+  document.getElementById("vbar").style.background=survives?T.jade:T.clay;
+  const vc=document.getElementById("verdict");
+  vc.style.background=survives?"#EAF3ED":"#F3E2DC";
+  vc.style.border="1px solid "+(survives?"#BFDcc9":"#E3C3B8");
+  document.getElementById("vtitle").style.color=survives?T.jadeDeep:T.clay;
+  document.getElementById("vtitle").textContent=survives?`Your corpus lasts to age ${state.life}.`:`Your corpus runs dry at age ${depAge}.`;
+  document.getElementById("vsub").innerHTML=survives
+    ? `You'd reach ${state.life} with ${fmtCompact(finalBal,state.cur)} still in hand.`
+    : `That's ${state.life-depAge} year${state.life-depAge===1?"":"s"} short of your goal — a gap of ${fmtCompact(gap,state.cur)} in starting corpus.`;
+
+  // stats
+  const stat=(eb,v,ss,ac)=>`<div class="stat"><div class="eb">${eb}</div><div class="sv" style="color:${ac}">${v}</div><div class="ss">${ss}</div></div>`;
+  document.getElementById("stats").innerHTML=
+    stat("Peak wealth",fmtCompact(peak.bal,state.cur),`crests at age ${peak.age}`,T.jadeDeep)+
+    stat("Corpus lasts",survives?`Age ${state.life}+`:`Age ${depAge}`,survives?"goal reached":`${state.life-depAge} yrs short`,survives?T.jadeDeep:T.clay)+
+    stat("Corpus needed",fmtCompact(needed,state.cur),`to reach age ${state.life}`,needed>state.corpus?T.brass:T.jadeDeep);
+
+  // chart meta + legend
+  document.getElementById("chartMeta").textContent=`closing balance · age ${state.age}→${state.life}`;
+  let leg=`<span><i style="background:${T.brass}"></i>Peak · age ${peak.age}</span>`;
+  if(!survives) leg+=`<span><i style="background:${T.clay}"></i>Shortfall years (${depAge}–${state.life})</span>`;
+  leg+=`<span><i style="background:${T.muted}"></i>Life-span goal · ${state.life}</span>`;
+  document.getElementById("legend").innerHTML=leg;
+
+  drawChart(m);
+
+  // table
+  document.getElementById("tbody").innerHTML=m.rows.map(r=>{
+    const dry=r.closing<=0, bg=dry?"#FBF1ED":(r.age===peak.age?"#F0F6F2":"transparent");
+    return `<tr style="background:${bg}"><td style="color:${T.muted}">${r.year}</td><td>${r.age}</td>`+
+      `<td class="num">${fmtCompact(r.opening,state.cur)}</td>`+
+      `<td class="num" style="color:${T.jade}">+${fmtCompact(r.growth,state.cur)}</td>`+
+      `<td class="num" style="color:${T.clay}">−${fmtCompact(r.expense,state.cur)}</td>`+
+      `<td class="num" style="font-weight:600;color:${dry?T.clay:T.ink}">${fmtCompact(r.closing,state.cur)}</td></tr>`;
+  }).join("");
+}
+
+/* wiring */
+function bindRange(id,key,parse){document.getElementById(id).addEventListener("input",e=>{state[key]=parse(e.target.value);render();});}
+bindRange("ret","ret",parseFloat); bindRange("infl","infl",parseFloat);
+bindRange("age","age",v=>parseInt(v)); bindRange("life","life",v=>parseInt(v));
+bindRange("exitYear","exitYear",v=>parseInt(v));
+["corpus","monthly","exitAmt"].forEach(id=>{
+  document.getElementById(id).addEventListener("input",e=>{state[id]=Math.max(0,parseFloat(e.target.value)||0);render();});
+});
+document.getElementById("fx").addEventListener("input",e=>{state.fx=Math.max(1,parseFloat(e.target.value)||1);});
+
+document.getElementById("curSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  const next=b.dataset.cur; if(next===state.cur) return;
+  const k=next==="CAD"?1/state.fx:state.fx;
+  state.corpus*=k; state.monthly*=k; state.exitAmt*=k; state.cur=next;
+  [...document.querySelectorAll("#curSeg button")].forEach(x=>x.classList.toggle("on",x.dataset.cur===next));
+  document.getElementById("fxRow").classList.toggle("hidden",next!=="CAD");
+  render();
+});
+
+document.getElementById("advToggle").addEventListener("click",()=>{
+  const body=document.getElementById("advBody"), open=body.classList.toggle("hidden");
+  document.getElementById("advSign").textContent=open?"+":"–";
+});
+document.getElementById("tabToggle").addEventListener("click",()=>{
+  const w=document.getElementById("tabWrap"), hidden=w.classList.toggle("hidden");
+  const tt=document.getElementById("tabToggle");
+  tt.querySelector(".car").style.transform=hidden?"none":"rotate(90deg)";
+  tt.childNodes[0].textContent=(hidden?"Show":"Hide")+" year-by-year ledger ";
+});
+
+/* init sliders to state */
+document.getElementById("ret").value=state.ret;
+document.getElementById("infl").value=state.infl;
+document.getElementById("age").value=state.age;
+document.getElementById("life").value=state.life;
+render();
+</script>
+</body>
+</html>
